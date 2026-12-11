@@ -1,4 +1,9 @@
+uploads/
+baselines/
+data/analysis_history.json
+
 .env
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
