@@ -7,7 +7,60 @@ import shutil
 import tempfile
 
 import pandas as pd
+import psycopg2
+import json
+def get_db_connection():
+    return psycopg2.connect(
+        host="localhost",
+        port=5432,
+        database="ai_data_quality",
+        user="postgres",
+        password=os.getenv("DB_PASSWORD")
+    )
+def save_analysis_to_db(
+    dataset_name,
+    dataset_id,
+    status,
+    quality_results,
+    drift_results,
+    anomaly_results,
+    explainability_results
+):
+    connection = get_db_connection()
 
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            INSERT INTO analysis_runs (
+                dataset_name,
+                dataset_id,
+                status,
+                quality_results,
+                drift_results,
+                anomaly_results,
+                explainability_results
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (
+            dataset_name,
+            dataset_id,
+            status,
+            json.dumps(quality_results, default=str),
+            json.dumps(drift_results, default=str),
+            json.dumps(anomaly_results, default=str),
+            json.dumps(explainability_results, default=str)
+        ))
+
+        connection.commit()
+        cursor.close()
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
 from src.quality import analyze_quality
 from src.drift import detect_drift
 
@@ -823,7 +876,21 @@ async def analyze_dataset(
     else:
 
         status = "CRITICAL"
-
+    try:
+        save_analysis_to_db(
+            dataset_name=dataset_name,
+            dataset_id=dataset_id,
+            status=status,
+            quality_results=analysis_result["data_quality"],
+            drift_results=analysis_result["drift"],
+            anomaly_results=analysis_result["ensemble"],
+            explainability_results=analysis_result["explainability"]
+        )
+    except Exception as exc:
+        return {
+            "status": "DATABASE_ERROR",
+            "message": str(exc)
+        }
     # =====================================================
     # 10. FINAL RESPONSE
     # =====================================================
