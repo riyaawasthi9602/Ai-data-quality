@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+baselines/
+uploads/
+data/analysis_history.json
